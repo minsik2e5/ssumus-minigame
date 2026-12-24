@@ -1,7 +1,7 @@
 'use strict';
 /* 관리자 화면 — 게임 진행을 맡는다. 상태를 바꾸고 빔 화면으로 보낸다. */
 
-var A = { view: 'main', undo: [], beamAt: 0, check: {}, pv: null };
+var A = { view: 'main', undo: [], beamAt: 0, check: {}, pv: null, pcheck: {}, pfilter: 'all', ptarget: null };
 
 function sync() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -87,7 +87,7 @@ function vSetup() {
     '<div class="guide" style="margin-top:auto"><b>빔 쓰는 방법</b> ① 오른쪽 위 ‘빔 화면 열기’ ② 새 창을 빔 쪽 화면으로 끌어다 놓기 ③ 그 창에서 F를 눌러 전체 화면. 조작은 이 창에서 해요.</div></div>' +
     '<div class="right"><div class="card opt"><div class="row"><div class="label">제한 시간</div><div class="hint">끝나면 라운드 승이 많은 팀 우승</div></div>' +
     seg('제한 시간', 'minutes', [[20, '20분'], [30, '30분'], [40, '40분'], [50, '50분']], S.minutes) + '</div>' +
-    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">' + (MELON_BOARD ? '' : '노래 ' + playable().length + '곡 · ') + '인물 ' + people.length + '명</div></div>' +
+    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">' + (MELON_BOARD ? '' : '노래 ' + playable().length + '곡 · ') + '인물 ' + playablePeople().length + '명</div></div>' +
     seg('첫 게임 고르는 방법', 'pick', [['random', '랜덤으로 뽑기'], ['manual', '직접 고르기']], S.pickMode) + '</div>' +
     '<button class="start" data-act="start">게임 시작</button></div></div>';
 }
@@ -102,12 +102,16 @@ function winsPanel(title) {
 }
 function vSelect() {
   var list = GAMES.map(function (g) {
-    var n = g.id === 'melon' ? (MELON_BOARD ? '점수판' : playable().length + '곡') : g.id === 'person' ? people.length + '명' : '준비 중';
+    var n = g.id === 'melon' ? (MELON_BOARD ? '점수판' : playable().length + '곡') : g.id === 'person' ? playablePeople().length + '명' : '준비 중';
     return '<button class="pickrow' + (S.hot === g.id ? ' hot' : '') + '" data-act="pickGame" data-v="' + g.id + '"' + (g.ready ? '' : ' disabled') + '>' +
       '<span class="ico">' + ICON[g.id] + '</span><span class="nm">' + g.name + '</span><span class="hint">' + n + ' · ' + (S.targets[g.id] || g.target) + '점 선취</span></button>';
   }).join('');
   return '<div class="cols grow"><div class="card panel"><div class="row"><div class="label">' + (S.rounds.length + 1) + '라운드 게임 고르기</div>' +
-    '<button class="btn small primary" data-act="random">랜덤으로 뽑기 (R)</button></div>' + list + '</div>' +
+    '<button class="btn small primary" data-act="random">랜덤으로 뽑기 (R)</button></div>' + list +
+    '<div class="row" style="margin-top:auto"><div class="hint">인물퀴즈에 낼 묶음</div><div style="display:flex;gap:6px">' + GROUPS.map(function (g) {
+      var n = people.filter(function (p) { return p.group === g[0] && !p.off && p.img && p.name; }).length; if (!n) return '';
+      return '<button class="tog wide' + (groupOn(g[0]) ? ' on' : '') + '" data-act="togGroup" data-v="' + g[0] + '" aria-pressed="' + groupOn(g[0]) + '">' + g[1] + ' ' + n + '</button>';
+    }).join('') + '</div></div></div>' +
     '<div class="side">' + winsPanel('지금까지 라운드 승') + '<button class="btn" data-act="finish">지금 끝내고 결과 보기</button></div></div>';
 }
 function vResult() {
@@ -242,14 +246,35 @@ function vSongs() {
   return mgrTabs('songs') + '<div class="card mgr grow">' + head + '<div class="list">' + rows + '</div>' + foot + '</div>';
 }
 function vPeople() {
+  var f = A.pfilter || 'all', cnt = {};
+  people.forEach(function (p) { cnt[p.group] = (cnt[p.group] || 0) + 1; });
+  var tabs = [['all', '전체 ' + people.length]].concat(GROUPS.map(function (g) { return [g[0], g[1] + ' ' + (cnt[g[0]] || 0)]; }));
+  var noimg = people.filter(function (p) { return !p.img; }).length;
   var rows = people.map(function (p, i) {
-    return '<div class="item"><img alt="" src="' + esc(p.img) + '"><input aria-label="이름" placeholder="이름 (정답)" style="flex:1" data-in="person" data-f="name" data-i="' + i + '" value="' + esc(p.name) + '">' +
-      '<input aria-label="힌트" placeholder="힌트 (없어도 돼요)" style="flex:1.6" data-in="person" data-f="hint" data-i="' + i + '" value="' + esc(p.hint) + '">' +
-      '<button class="del" data-act="delPerson" data-i="' + i + '" aria-label="' + esc(p.name || '이 인물') + ' 지우기">×</button></div>';
-  }).join('') || '<div class="hint" style="padding:20px;line-height:1.7">인물이 없어요. 컴퓨터에 저장한 사진을 올려 주세요.<br>파일 이름이 정답 이름으로 들어가요. (예: 세종대왕.jpg)</div>';
-  return mgrTabs('people') + '<div class="card mgr grow"><div class="list">' + rows + '</div>' +
-    '<div class="row"><div class="hint">사진은 이 컴퓨터의 이 브라우저에만 저장돼요. 여러 장을 한 번에 고를 수 있어요.</div>' +
-    '<button class="btn primary" data-act="upload">사진 올리기</button></div></div>';
+    if (f !== 'all' && p.group !== f) return '';
+    var st = A.pcheck[p.id];
+    var stTxt = !p.img ? '<span class="bad">사진 없음</span>' : st === 'ok' ? '<span class="good">잘 보임</span>' : st === 'bad' ? '<span class="bad">안 보임</span>' : st === 'run' ? '확인 중' : (p.own ? '직접 올림' : '');
+    return '<div class="item' + (p.off ? ' off' : '') + '">' +
+      '<button class="tog' + (p.off ? '' : ' on') + '" data-act="togPerson" data-i="' + i + '" aria-pressed="' + !p.off + '" aria-label="' + esc(p.name || '이 인물') + ' 쓰기">' + (p.off ? '끔' : '켬') + '</button>' +
+      (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '<div class="noimg">없음</div>') +
+      '<input aria-label="이름" placeholder="이름 (정답)" style="flex:1" data-in="person" data-f="name" data-i="' + i + '" value="' + esc(p.name) + '">' +
+      '<input aria-label="힌트" placeholder="힌트 (없어도 돼요)" style="flex:1.5" data-in="person" data-f="hint" data-i="' + i + '" value="' + esc(p.hint) + '">' +
+      '<div class="grp">' + groupName(p.group) + (p.src ? '<br><a href="' + esc(p.src) + '" target="_blank" rel="noopener">' + esc(p.lic || '출처') + '</a>' : '') + '</div>' +
+      '<div class="st">' + stTxt + '</div>' +
+      '<button class="btn small" data-act="swapPhoto" data-i="' + i + '">' + (p.img ? '사진 바꾸기' : '사진 넣기') + '</button>' +
+      (p.base ? (p.own ? '<button class="del" data-act="resetPhoto" data-i="' + i + '" aria-label="' + esc(p.name) + ' 기본 사진으로 되돌리기">↺</button>' : '<span style="width:44px;flex:none"></span>')
+        : '<button class="del" data-act="delPerson" data-i="' + i + '" aria-label="' + esc(p.name || '이 인물') + ' 지우기">×</button>') + '</div>';
+  }).join('') || '<div class="hint" style="padding:20px;line-height:1.7">이 묶음에는 아직 인물이 없어요.</div>';
+  var onoff = GROUPS.map(function (g) {
+    if (!cnt[g[0]]) return '';
+    return '<button class="tog wide' + (groupOn(g[0]) ? ' on' : '') + '" data-act="togGroup" data-v="' + g[0] + '" aria-pressed="' + groupOn(g[0]) + '">' + g[1] + ' ' + (groupOn(g[0]) ? '출제' : '제외') + '</button>';
+  }).join('');
+  return mgrTabs('people') + '<div class="card mgr grow">' +
+    '<div class="row"><div style="flex:1">' + seg('보여줄 묶음', 'pfilter', tabs, f) + '</div></div>' +
+    '<div class="row"><div class="hint">게임에 낼 묶음 (지금 낼 수 있는 인물 ' + playablePeople().length + '명' + (noimg ? ' · 사진 없는 인물 ' + noimg + '명' : '') + ')</div><div style="display:flex;gap:6px">' + onoff + '</div></div>' +
+    '<div class="list">' + rows + '</div>' +
+    '<div class="row"><div class="hint" style="line-height:1.6">여러 장을 한꺼번에 올리면 파일 이름이 같은 인물 칸에 들어가요. (예: 짱구.jpg)<br>직접 올린 사진은 이 컴퓨터의 이 브라우저에만 저장돼요.</div>' +
+    '<div style="display:flex;gap:8px"><button class="btn small" data-act="checkPhotos">사진 점검</button><button class="btn small primary" data-act="upload">사진 올리기</button></div></div></div>';
 }
 
 /* ---------- 그리기 ---------- */
@@ -375,7 +400,7 @@ function closeModal(ok) { $('modal').hidden = true; var f = modalYes; modalYes =
 /* ---------- 진행 ---------- */
 function startGame(id) {
   var def = gameDef(id); if (!def || !def.ready || S.banner) return;
-  var pool = id === 'melon' ? (MELON_BOARD ? [] : playable()) : people;
+  var pool = id === 'melon' ? (MELON_BOARD ? [] : playable()) : playablePeople();
   var used = S.used[id] || [];
   var fresh = pool.filter(function (x) { return used.indexOf(x.id) < 0; });
   if (!fresh.length) { S.used[id] = []; fresh = pool; }
@@ -480,21 +505,38 @@ function checkSongs() {
 }
 
 /* ---------- 사진 올리기 ---------- */
+function normName(x) { return String(x || '').replace(/\.[^.]+$/, '').replace(/[\s_\-()]/g, '').toLowerCase(); }
 function addFiles(files) {
-  var left = files.length; if (!left) return;
+  var left = files.length, target = A.ptarget; A.ptarget = null; if (!left) return;
   [].forEach.call(files, function (f) {
     var url = URL.createObjectURL(f), img = new Image();
     img.onload = function () {
       var k = Math.min(1, 1100 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      people.push({ id: uid(), name: f.name.replace(/\.[^.]+$/, ''), hint: '', img: c.toDataURL('image/jpeg', 0.86) });
+      var data = c.toDataURL('image/jpeg', 0.86), nm = f.name.replace(/\.[^.]+$/, '');
+      var p = target ? personById(target) : people.filter(function (x) { return normName(x.name) === normName(nm); })[0];
+      if (p) { p.img = data; p.own = true; p.lic = p.credit = p.src = ''; delete A.pcheck[p.id]; }
+      else people.push({ id: uid(), base: false, group: 'mine', name: nm, hint: '', img: data, own: true, off: false, lic: '', credit: '', src: '' });
       URL.revokeObjectURL(url); fin();
     };
     img.onerror = function () { URL.revokeObjectURL(url); fin(); };
     img.src = url;
   });
   function fin() { if (--left === 0) { peopleChanged(); render(); } }
+}
+function checkPhotos() {
+  var list = people.filter(function (p) { return p.img; }), left = list.length;
+  if (!left) return render();
+  list.forEach(function (p) {
+    A.pcheck[p.id] = 'run';
+    var im = new Image();
+    im.onload = function () { A.pcheck[p.id] = 'ok'; fin(); };
+    im.onerror = function () { A.pcheck[p.id] = 'bad'; fin(); };
+    im.src = p.img;
+  });
+  render();
+  function fin() { if (--left === 0 && A.view === 'people') render(); }
 }
 
 /* ---------- 입력 처리 ---------- */
@@ -575,8 +617,14 @@ var ACT = {
     saveSongs(); render();
   },
   check: checkSongs,
-  upload: function () { $('filepick').click(); },
+  upload: function () { A.ptarget = null; $('filepick').click(); },
   delPerson: function (v, i) { people.splice(i, 1); peopleChanged(); render(); },
+  togPerson: function (v, i) { people[i].off = !people[i].off; peopleChanged(); render(); },
+  togGroup: function (v) { S.pgroups = S.pgroups || {}; S.pgroups[v] = !groupOn(v); render(); },
+  pfilter: function (v) { A.pfilter = v; render(); },
+  swapPhoto: function (v, i) { A.ptarget = people[i].id; $('filepick').click(); },
+  resetPhoto: function (v, i) { people[i].own = false; people[i].img = ''; savePeople(function () { post({ t: 'data' }); loadPeople(render); }); },
+  checkPhotos: checkPhotos,
   mYes: function () { closeModal(true); }, mNo: function () { closeModal(false); }
 };
 document.addEventListener('click', function (e) {

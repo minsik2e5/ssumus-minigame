@@ -90,30 +90,68 @@ function songOk(s) { return !!(s && !s.off && parseVid(s.vid)); }
 function playable() { return songs.filter(songOk); }
 loadState(); loadSongs();
 
-/* 인물 사진은 용량이 커서 IndexedDB에 둔다 */
-var db = null;
+/* ---------- 인물 ----------
+   기본 목록은 people.js(사이트에 딸린 파일)에 있고, 이 브라우저(IndexedDB)에는
+   ① 직접 추가한 인물(mine) ② 기본 인물을 고친 내용(edits: 끔·이름·힌트·직접 올린 사진)만 저장한다. */
+var GROUPS = [['hot', '올해의 인물'], ['history', '역사 인물'], ['anime', '애니메이션'], ['mine', '직접 추가']];
+function groupName(g) { var x = GROUPS.filter(function (v) { return v[0] === g; })[0]; return x ? x[1] : ''; }
+function basePeople() { return typeof BASE_PEOPLE === 'undefined' ? [] : BASE_PEOPLE; }
+var db = null, pstore = { mine: [], edits: {} };
 function openDb(cb) {
   try {
     var rq = indexedDB.open('ssumus-mg', 1);
     rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
     rq.onsuccess = function () { db = rq.result; loadPeople(cb); };
-    rq.onerror = cb;
-  } catch (e) { cb(); }
+    rq.onerror = function () { mergePeople(); cb(); };
+  } catch (e) { mergePeople(); cb(); }
+}
+function mergePeople() {
+  var seen = {};
+  people = basePeople().map(function (b) {
+    var e = pstore.edits[b.id] || {};
+    seen[b.id] = 1;
+    return { id: b.id, base: true, group: b.group, name: e.name != null ? e.name : b.name, hint: e.hint != null ? e.hint : (b.hint || ''),
+      img: e.img || b.img || '', own: !!e.img, off: !!e.off, lic: e.img ? '' : (b.lic || ''), credit: e.img ? '' : (b.credit || ''), src: e.img ? '' : (b.src || '') };
+  });
+  pstore.mine.forEach(function (m) {
+    if (!m || seen[m.id]) return; seen[m.id] = 1;
+    people.push({ id: String(m.id || uid()), base: false, group: 'mine', name: m.name || '', hint: m.hint || '', img: m.img || '', own: true, off: !!m.off, lic: '', credit: '', src: '' });
+  });
 }
 function loadPeople(cb) {
-  if (!db) return cb();
+  function done(v) {
+    if (Array.isArray(v)) pstore = { mine: v, edits: {} };              // 예전 형식: 직접 올린 사진 배열
+    else if (v && typeof v === 'object') pstore = { mine: Array.isArray(v.mine) ? v.mine : [], edits: v.edits || {} };
+    else pstore = { mine: [], edits: {} };
+    mergePeople(); cb();
+  }
+  if (!db) return done(null);
   try {
     var g = db.transaction('kv').objectStore('kv').get('people');
-    g.onsuccess = function () { people = g.result || []; cb(); };
-    g.onerror = cb;
-  } catch (e) { cb(); }
+    g.onsuccess = function () { done(g.result); };
+    g.onerror = function () { done(null); };
+  } catch (e) { done(null); }
 }
 function savePeople(cb) {
+  var base = {}; basePeople().forEach(function (b) { base[b.id] = b; });
+  pstore = { mine: [], edits: {} };
+  people.forEach(function (p) {
+    if (!p.base) return pstore.mine.push({ id: p.id, name: p.name, hint: p.hint, img: p.img, off: p.off });
+    var b = base[p.id] || {}, e = {};
+    if (p.off) e.off = true;
+    if (p.name !== b.name) e.name = p.name;
+    if (p.hint !== (b.hint || '')) e.hint = p.hint;
+    if (p.own && p.img) e.img = p.img;
+    if (Object.keys(e).length) pstore.edits[p.id] = e;
+  });
   try {
-    var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(people, 'people');
+    var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(pstore, 'people');
     tx.oncomplete = function () { if (cb) cb(); };
   } catch (e) { if (cb) cb(); }
 }
+function groupOn(g) { return !S.pgroups || S.pgroups[g] !== false; }
+function personOk(p) { return !!(p && !p.off && p.img && p.name && groupOn(p.group)); }
+function playablePeople() { return people.filter(personOk); }
 
 var chan = null;
 try { chan = new BroadcastChannel('ssumus-mg'); } catch (e) {}

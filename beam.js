@@ -105,7 +105,8 @@ function vPerson(fx) {
       : '<div><h1>누구일까요?</h1><div class="sub">' + (G.hint && p.hint ? '힌트 · ' + esc(p.hint) : '사진이 조금씩 또렷해져요') + '</div></div>';
     body = '<div class="card board' + (fx.enter ? ' enter' : '') + '">' + boardHead(G.idx % list.length + 1, list.length) +
       '<div class="photo"><img alt="' + (G.revealed ? esc(p.name) : '가려진 인물 사진') + '" src="' + esc(p.img) + '" style="' + style + '"></div>' +
-      '<div class="row pfoot">' + text + '<div class="steps" aria-hidden="true">' + dots + '</div></div></div>';
+      '<div class="row pfoot">' + text + '<div class="steps" aria-hidden="true">' + dots + '</div></div>' +
+      (G.revealed && p.lic ? '<div class="credit">사진: ' + esc(p.credit || '위키미디어 공용') + ' · ' + esc(p.lic) + ' · Wikimedia Commons</div>' : '') + '</div>';
   }
   return topBar() + '<div class="play grow">' + body + teamCards(fx) + '</div>';
 }
