@@ -1,0 +1,112 @@
+'use strict';
+/* 썸어스 미니게임 — 관리자 화면과 빔 화면이 함께 쓰는 부분 */
+
+var COLORS = [
+  { name: '빨강', c: '#FF6B6B' }, { name: '파랑', c: '#5B9BFF' }, { name: '초록', c: '#2FD08C' },
+  { name: '노랑', c: '#FFC53D' }, { name: '보라', c: '#B18CFF' }, { name: '주황', c: '#FF9A4D' }
+];
+var GAMES = [
+  { id: 'melon', name: '멜론퀴즈', desc: '노래를 잠깐 듣고 제목을 먼저 맞히면 1점', target: 3, ready: true },
+  { id: 'person', name: '인물퀴즈', desc: '가려진 사진을 보고 누구인지 먼저 맞히면 1점', target: 3, ready: true },
+  { id: 'chain', name: '영어 끝말잇기', desc: '마지막 글자로 영어 단어 잇기', target: 3, ready: false },
+  { id: 'trivia', name: '상식퀴즈', desc: '분야별 문제를 먼저 맞히기', target: 5, ready: false },
+  { id: 'remember', name: '리멤버', desc: '앞 단어를 다 말하고 하나 더하기', target: 3, ready: false }
+];
+var SAMPLE_SONGS = [
+  { id: 's1', vid: 'gdZLi9oWNZg', start: 60, title: 'Dynamite', artist: 'BTS' },
+  { id: 's2', vid: '9bZkp7q19f0', start: 70, title: '강남스타일', artist: '싸이' },
+  { id: 's3', vid: 'IHNzOHi8sJs', start: 45, title: '뚜두뚜두', artist: 'BLACKPINK' },
+  { id: 's4', vid: 'ioNng23DkIM', start: 50, title: 'How You Like That', artist: 'BLACKPINK' }
+];
+var KEY = 'ssumus-mg-v2', SONG_KEY = 'ssumus-mg-songs-v1';
+var BLUR = [48, 30, 18, 9, 3, 0], ZOOM = [8, 5, 3.2, 2.1, 1.4, 1];
+var DURS = [1, 3, 5, 10, 0];
+
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function gameDef(id) { return GAMES.filter(function (g) { return g.id === id; })[0]; }
+function parseVid(u) {
+  u = String(u || '').trim();
+  var m = u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || u.match(/^([\w-]{11})$/);
+  return m ? m[1] : '';
+}
+function durLabel(d) { return +d ? d + '초' : '끝까지'; }
+var reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/* ---------- 상태 ---------- */
+function freshState() {
+  return {
+    phase: 'setup', light: false, sfx: true, teamCount: 3, minutes: 30, pickMode: 'random',
+    teams: COLORS.slice(0, 4).map(function (c) { return { name: c.name + '팀', color: COLORS.indexOf(c) }; }),
+    wins: [0, 0, 0, 0], rounds: [], endAt: 0, left: 0, paused: false, overtime: false,
+    game: null, used: { melon: [], person: [] }, targets: {}, hot: null, banner: null, playing: false, snip: null
+  };
+}
+var S = freshState(), songs = SAMPLE_SONGS.slice(), people = [];
+function loadState() { try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(freshState(), JSON.parse(raw)); } catch (e) {} }
+function loadSongs() { try { var rs = localStorage.getItem(SONG_KEY); if (rs) songs = JSON.parse(rs); } catch (e) {} }
+loadState(); loadSongs();
+
+/* 인물 사진은 용량이 커서 IndexedDB에 둔다 */
+var db = null;
+function openDb(cb) {
+  try {
+    var rq = indexedDB.open('ssumus-mg', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+    rq.onsuccess = function () { db = rq.result; loadPeople(cb); };
+    rq.onerror = cb;
+  } catch (e) { cb(); }
+}
+function loadPeople(cb) {
+  if (!db) return cb();
+  try {
+    var g = db.transaction('kv').objectStore('kv').get('people');
+    g.onsuccess = function () { people = g.result || []; cb(); };
+    g.onerror = cb;
+  } catch (e) { cb(); }
+}
+function savePeople(cb) {
+  try {
+    var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(people, 'people');
+    tx.oncomplete = function () { if (cb) cb(); };
+  } catch (e) { if (cb) cb(); }
+}
+
+var chan = null;
+try { chan = new BroadcastChannel('ssumus-mg'); } catch (e) {}
+function post(m) { try { if (chan) chan.postMessage(m); } catch (e) {} }
+
+function teams() { return S.teams.slice(0, S.teamCount); }
+function tcolor(i) { return COLORS[S.teams[i].color].c; }
+function timeLeft() { return S.paused || !S.endAt ? S.left : Math.max(0, S.endAt - Date.now()); }
+function fmt(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function songById(id) { return songs.filter(function (s) { return s.id === id; })[0]; }
+function personById(id) { return people.filter(function (p) { return p.id === id; })[0]; }
+function gameList() { var G = S.game; if (!G) return []; return G.order.map(G.id === 'melon' ? songById : personById).filter(Boolean); }
+function curItem() { var l = gameList(); return l.length ? l[S.game.idx % l.length] : null; }
+function standings() {
+  var order = teams().map(function (t, i) { return i; }).sort(function (a, b) { return S.wins[b] - S.wins[a]; });
+  var top = S.wins[order[0]], champs = order.filter(function (i) { return S.wins[i] === top; });
+  return { order: order, top: top, champs: champs, tie: champs.length > 1 };
+}
+
+var ICON = {
+  melon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>',
+  person: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>',
+  chain: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>',
+  trivia: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+  remember: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
+  trophy: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>'
+};
+
+var scale = 1;
+function fit() {
+  scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  var st = $('stage');
+  st.style.transform = 'scale(' + scale + ')';
+  st.style.left = (innerWidth - 1280 * scale) / 2 + 'px';
+  st.style.top = (innerHeight - 720 * scale) / 2 + 'px';
+}
+function toggleFull() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} }
