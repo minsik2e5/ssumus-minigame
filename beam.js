@@ -6,9 +6,9 @@ var prev = null, adminSeen = 0;
 function topBar() {
   var G = S.game, label = (S.rounds.length + 1) + '라운드' + (G ? ' · ' + gameDef(G.id).name : '');
   if (S.phase === 'result') label = '최종 결과';
-  return '<div class="top"><div class="brand"><b>' + label + '</b></div><div class="chips' + (S.teamCount > 3 ? ' tight' : '') + '">' +
+  return '<div class="top"><div class="brand"><b>' + label + '</b></div><div class="chips' + (S.teamCount > 3 ? ' tight' : '') + (S.teamCount > 5 ? ' mini' : '') + '">' +
     teams().map(function (t, i) {
-      return '<div class="chip"><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '<b>' + S.wins[i] + '승</b></div>';
+      return '<div class="chip"><span class="dot" style="background:' + tcolor(i) + '"></span>' + (S.teamCount > 5 ? '' : esc(t.name)) + '<b>' + S.wins[i] + '승</b></div>';
     }).join('') + '</div><div class="timer" id="timer"><span id="timerLabel"></span><b id="timerVal"></b></div></div>';
 }
 function paintTimer() {
@@ -21,8 +21,8 @@ function paintTimer() {
 
 function vWait() {
   return '<div class="wait enter"><div class="pill lime">오늘의 게임 타임</div><h1>썸어스<br>미니게임</h1>' +
-    '<div class="chips">' + teams().map(function (t, i) {
-      return '<div class="chip big"><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '</div>';
+    '<div class="chips wrap">' + teams().map(function (t, i) {
+      return '<div class="chip' + (S.teamCount > 5 ? ' mid' : ' big') + '"><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '</div>';
     }).join('') + '</div><p>' + S.minutes + '분 동안 라운드를 가장 많이 이긴 팀이 우승해요</p></div>';
 }
 
@@ -39,9 +39,9 @@ function vSelect(fx) {
 
 function teamCards(fx) {
   var G = S.game;
-  return '<div class="teams">' + teams().map(function (t, i) {
+  return '<div class="teams' + (S.teamCount > 5 ? ' many' : '') + '">' + teams().map(function (t, i) {
     var sc = G.scores[i], need = G.target - sc, c = tcolor(i);
-    var pips = ''; for (var k = 0; k < G.target; k++) pips += '<i' + (k < sc ? ' style="background:' + c + '"' : '') + '></i>';
+    var pips = ''; if (G.target <= 10) for (var k = 0; k < G.target; k++) pips += '<i' + (k < sc ? ' style="background:' + c + '"' : '') + '></i>';
     return '<div class="tcard' + (fx.bump === i ? ' bump' : '') + '" style="--tc:' + c + (need === 1 ? ';border-color:' + c : '') + '">' +
       '<div><div class="nm"><span class="dot" style="background:' + c + '"></span>' + esc(t.name) +
       (need === 1 ? '<small>1점 남음</small>' : '') + '</div><div class="pips" aria-hidden="true">' + pips + '</div></div>' +
@@ -52,6 +52,19 @@ function boardHead(n, total) {
   return '<div class="row"><div class="qno">문제 <b>' + n + '</b> / ' + total + '</div><div class="goal">' + S.game.target + '점 먼저 내면 승리</div></div>';
 }
 
+function vBoard(fx) {
+  var G = S.game, n = S.teamCount, cols = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
+  var size = n <= 3 ? ' xl' : n <= 6 ? ' lg' : '';
+  return topBar() + '<div class="grow' + (fx.enter ? ' enter' : '') + '" style="display:flex;flex-direction:column;gap:16px">' +
+    '<div class="row"><div class="qno">노래퀴즈</div><div class="goal">' + G.target + '점 먼저 내면 승리</div></div>' +
+    '<div class="bgrid grow' + size + '" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + teams().map(function (t, i) {
+      var sc = G.scores[i], need = G.target - sc, c = tcolor(i), pips = '';
+      if (G.target <= 10) for (var k = 0; k < G.target; k++) pips += '<i' + (k < sc ? ' style="background:' + c + '"' : '') + '></i>';
+      return '<div class="bcard' + (fx.bump === i ? ' bump' : '') + '" style="--tc:' + c + (need === 1 ? ';border-color:' + c : '') + '">' +
+        '<div class="nm"><span class="dot" style="background:' + c + '"></span>' + esc(t.name) + '</div><div class="sc">' + sc + '</div>' +
+        '<div class="foot">' + (need === 1 ? '<small>1점 남음</small>' : '<div class="pips" aria-hidden="true">' + pips + '</div>') + '</div></div>';
+    }).join('') + '</div></div>';
+}
 function vMelon(fx) {
   var G = S.game, list = gameList(), s = curItem(), body;
   if (!s) body = '<div class="card board"><div class="empty"><p>노래를 준비하고 있어요</p></div></div>';
@@ -115,9 +128,10 @@ function vResult(fx) {
     return '<div class="cell"><small>' + (k + 1) + 'R · ' + gameDef(r.game).name.slice(0, 2) + '</small><span>' +
       (r.winner < 0 ? '무승부' : '<span class="dot" style="width:7px;height:7px;margin-right:5px;background:' + tcolor(r.winner) + '"></span>' + esc(S.teams[r.winner].name)) + '</span></div>';
   }).join('') || '<div class="hint">끝난 라운드가 없어요</div>';
+  var many = S.teamCount > 5 ? ' many' : '';
   return topBar() + '<div class="result grow' + (fx.enter ? ' enter' : '') + '"><div class="champ"><div class="row"><div class="tag">' + (tie ? '동점' : '최종 우승') + '</div><div class="cup">' + ICON.trophy + '</div></div>' +
     '<div><div class="line">' + total + '라운드 중 ' + st.top + '승</div><h1' + (name.length > 5 ? ' class="long"' : '') + '>' + esc(name) + '</h1></div>' +
-    '<div class="tags">' + tags + '</div></div><div class="ranks">' + rows +
+    '<div class="tags">' + tags + '</div></div><div class="ranks' + many + '">' + rows +
     '<div class="card log"><div class="logt">라운드별 승리 팀</div><div class="cells">' + cells + '</div></div></div></div>';
 }
 
@@ -126,13 +140,13 @@ function draw() {
   var G = S.game, pg = prev && prev.game, fx = { bump: -1, reveal: false, enter: false };
   fx.enter = !prev || prev.phase !== S.phase || (!!G !== !!pg) || (G && pg && (G.id !== pg.id || G.idx !== pg.idx));
   if (G && pg && !fx.enter) {
-    for (var i = 0; i < 4; i++) if (G.scores[i] > pg.scores[i]) fx.bump = i;
+    for (var i = 0; i < MAX_TEAMS; i++) if (G.scores[i] > (pg.scores[i] || 0)) fx.bump = i;
     fx.reveal = G.revealed && !pg.revealed;
   }
   var html;
   if (S.phase === 'setup') html = vWait();
   else if (S.phase === 'select') html = vSelect(fx);
-  else if (S.phase === 'game' && G) html = G.id === 'melon' ? vMelon(fx) : vPerson(fx);
+  else if (S.phase === 'game' && G) html = G.id === 'melon' ? (MELON_BOARD ? vBoard(fx) : vMelon(fx)) : vPerson(fx);
   else html = vResult(fx);
   $('view').innerHTML = html;
   paintTimer();

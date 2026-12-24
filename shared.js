@@ -3,10 +3,15 @@
 
 var COLORS = [
   { name: '빨강', c: '#FF6B6B' }, { name: '파랑', c: '#5B9BFF' }, { name: '초록', c: '#2FD08C' },
-  { name: '노랑', c: '#FFC53D' }, { name: '보라', c: '#B18CFF' }, { name: '주황', c: '#FF9A4D' }
+  { name: '노랑', c: '#FFC53D' }, { name: '보라', c: '#B18CFF' }, { name: '주황', c: '#FF9A4D' },
+  { name: '분홍', c: '#FF7EB6' }, { name: '하늘', c: '#38C6F4' }, { name: '갈색', c: '#C4946A' }, { name: '회색', c: '#A7B0BE' }
 ];
+var MAX_TEAMS = 10;
+/* 노래퀴즈는 유튜브를 선생님이 직접 틀고, 사이트는 점수판만 보여 준다. false로 바꾸면 사이트에서 노래를 트는 예전 방식으로 돌아간다. */
+var MELON_BOARD = true;
+function zeros() { var a = []; for (var i = 0; i < MAX_TEAMS; i++) a.push(0); return a; }
 var GAMES = [
-  { id: 'melon', name: '멜론퀴즈', desc: '노래를 잠깐 듣고 제목을 먼저 맞히면 1점', target: 3, ready: true },
+  { id: 'melon', name: '멜론퀴즈', desc: '노래를 잠깐 듣고 제목을 먼저 맞히면 1점', target: 5, ready: true },
   { id: 'person', name: '인물퀴즈', desc: '가려진 사진을 보고 누구인지 먼저 맞히면 1점', target: 3, ready: true },
   { id: 'chain', name: '영어 끝말잇기', desc: '마지막 글자로 영어 단어 잇기', target: 3, ready: false },
   { id: 'trivia', name: '상식퀴즈', desc: '분야별 문제를 먼저 맞히기', target: 5, ready: false },
@@ -34,8 +39,8 @@ var reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: 
 function freshState() {
   return {
     phase: 'setup', light: false, sfx: true, teamCount: 3, minutes: 30, pickMode: 'random',
-    teams: COLORS.slice(0, 4).map(function (c) { return { name: c.name + '팀', color: COLORS.indexOf(c) }; }),
-    wins: [0, 0, 0, 0], rounds: [], endAt: 0, left: 0, paused: false, overtime: false,
+    teams: COLORS.map(function (c) { return { name: c.name + '팀', color: COLORS.indexOf(c) }; }),
+    wins: zeros(), rounds: [], endAt: 0, left: 0, paused: false, overtime: false,
     game: null, used: { melon: [], person: [] }, targets: {}, hot: null, banner: null, playing: false, snip: null, len: { intro: 10, hl: 10 }
   };
 }
@@ -43,6 +48,13 @@ var S = freshState(), songs = [], people = [];
 function loadState() {
   try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(freshState(), JSON.parse(raw)); } catch (e) {}
   if (!S.len || !(S.len.intro >= LEN_MIN) || !(S.len.hl >= LEN_MIN)) S.len = { intro: 10, hl: 10 };
+  var f = freshState();   // 예전(4팀까지) 상태를 10팀까지로 넓힌다
+  if (!Array.isArray(S.teams)) S.teams = f.teams;
+  while (S.teams.length < MAX_TEAMS) S.teams.push(f.teams[S.teams.length]);
+  if (!Array.isArray(S.wins)) S.wins = zeros();
+  while (S.wins.length < MAX_TEAMS) S.wins.push(0);
+  if (S.game && Array.isArray(S.game.scores)) while (S.game.scores.length < MAX_TEAMS) S.game.scores.push(0);
+  S.teamCount = Math.max(1, Math.min(MAX_TEAMS, +S.teamCount || 3));
 }
 
 /* ---------- 노래 ----------

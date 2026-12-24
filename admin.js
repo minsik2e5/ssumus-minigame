@@ -76,24 +76,25 @@ function bannerStrip() {
 
 /* ---------- 설정 ---------- */
 function vSetup() {
+  var many = S.teamCount > 4, nums = []; for (var n = 1; n <= MAX_TEAMS; n++) nums.push([n, n]);
   var rows = teams().map(function (t, i) {
     return '<div class="teamrow"><span class="dot" style="background:' + tcolor(i) + '"></span><label for="team' + i + '">' + (i + 1) + '팀</label>' +
       '<input id="team' + i + '" data-in="team" data-i="' + i + '" maxlength="8" value="' + esc(t.name) + '">' +
-      '<button class="btn small" data-act="color" data-i="' + i + '" aria-label="' + esc(t.name) + ' 색 바꾸기">색 바꾸기</button></div>';
+      '<button class="btn small" data-act="color" data-i="' + i + '" aria-label="' + esc(t.name) + ' 색 바꾸기">' + (many ? '색' : '색 바꾸기') + '</button></div>';
   }).join('');
-  return '<div class="setup grow"><div class="card left"><div class="row" style="margin-bottom:6px"><div class="label">팀 수</div><div style="width:300px">' +
-    seg('팀 수', 'count', [[2, '2팀'], [3, '3팀'], [4, '4팀']], S.teamCount) + '</div></div>' + rows +
+  return '<div class="setup grow"><div class="card left"><div class="row"><div class="label">팀 수</div><div class="hint">1팀부터 10팀까지</div></div><div class="nseg">' +
+    seg('팀 수', 'count', nums, S.teamCount) + '</div><div class="teamgrid' + (many ? ' many' : '') + '">' + rows + '</div>' +
     '<div class="guide" style="margin-top:auto"><b>빔 쓰는 방법</b> ① 오른쪽 위 ‘빔 화면 열기’ ② 새 창을 빔 쪽 화면으로 끌어다 놓기 ③ 그 창에서 F를 눌러 전체 화면. 조작은 이 창에서 해요.</div></div>' +
     '<div class="right"><div class="card opt"><div class="row"><div class="label">제한 시간</div><div class="hint">끝나면 라운드 승이 많은 팀 우승</div></div>' +
     seg('제한 시간', 'minutes', [[20, '20분'], [30, '30분'], [40, '40분'], [50, '50분']], S.minutes) + '</div>' +
-    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">노래 ' + playable().length + '곡 · 인물 ' + people.length + '명</div></div>' +
+    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">' + (MELON_BOARD ? '' : '노래 ' + playable().length + '곡 · ') + '인물 ' + people.length + '명</div></div>' +
     seg('첫 게임 고르는 방법', 'pick', [['random', '랜덤으로 뽑기'], ['manual', '직접 고르기']], S.pickMode) + '</div>' +
     '<button class="start" data-act="start">게임 시작</button></div></div>';
 }
 
 /* ---------- 게임 고르기 / 결과 ---------- */
 function winsPanel(title) {
-  return '<div class="card panel"><div class="label">' + title + '</div>' + teams().map(function (t, i) {
+  return '<div class="card panel' + (S.teamCount > 5 ? ' many' : '') + '"><div class="label">' + title + '</div>' + teams().map(function (t, i) {
     return '<div class="wrow"><div class="nm"><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '</div><div class="pm">' +
       '<button data-act="win" data-i="' + i + '" data-v="-1" aria-label="' + esc(t.name) + ' 1승 빼기">−</button><b>' + S.wins[i] + '승</b>' +
       '<button data-act="win" data-i="' + i + '" data-v="1" aria-label="' + esc(t.name) + ' 1승 더하기">+</button></div></div>';
@@ -101,7 +102,7 @@ function winsPanel(title) {
 }
 function vSelect() {
   var list = GAMES.map(function (g) {
-    var n = g.id === 'melon' ? playable().length + '곡' : g.id === 'person' ? people.length + '명' : '준비 중';
+    var n = g.id === 'melon' ? (MELON_BOARD ? '점수판' : playable().length + '곡') : g.id === 'person' ? people.length + '명' : '준비 중';
     return '<button class="pickrow' + (S.hot === g.id ? ' hot' : '') + '" data-act="pickGame" data-v="' + g.id + '"' + (g.ready ? '' : ' disabled') + '>' +
       '<span class="ico">' + ICON[g.id] + '</span><span class="nm">' + g.name + '</span><span class="hint">' + n + ' · ' + (S.targets[g.id] || g.target) + '점 선취</span></button>';
   }).join('');
@@ -122,19 +123,20 @@ function vResult() {
 
 /* ---------- 게임 진행 ---------- */
 function scorePanel() {
-  var G = S.game;
-  return '<div class="side"><div class="card panel"><div class="row"><div class="label">점수</div><div class="pm">' +
+  var G = S.game, board = G.id === 'melon' && MELON_BOARD, keyTxt = S.teamCount > 9 ? '1~9·0' : S.teamCount > 1 ? '1~' + S.teamCount : '1';
+  return '<div class="side"><div class="card panel' + (S.teamCount > 5 ? ' many' : '') + '"><div class="row"><div class="label">점수</div><div class="pm">' +
     '<button data-act="target" data-v="-1" aria-label="목표 점수 줄이기">−</button><b>' + G.target + '점 선취</b>' +
     '<button data-act="target" data-v="1" aria-label="목표 점수 늘리기">+</button></div></div>' +
     teams().map(function (t, i) {
-      return '<div class="srow"><div class="nm"><kbd>' + (i + 1) + '</kbd><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '</div>' +
+      return '<div class="srow"><div class="nm"><kbd>' + (i + 1) % 10 + '</kbd><span class="dot" style="background:' + tcolor(i) + '"></span>' + esc(t.name) + '</div>' +
         '<div class="pm"><button data-act="minus" data-i="' + i + '" aria-label="' + esc(t.name) + ' 1점 빼기">−</button><b class="big">' + G.scores[i] + '</b>' +
         '<button class="plus" style="background:' + tcolor(i) + '" data-act="score" data-i="' + i + '" aria-label="' + esc(t.name) + ' 1점 주기">+1</button></div></div>';
     }).join('') +
     '<div style="display:flex;gap:8px;margin-top:auto"><button class="btn small" style="flex:1" data-act="undo"' + (A.undo.length ? '' : ' disabled') + '>되돌리기 (Z)</button>' +
     '<button class="btn small" style="flex:1" data-act="quit">게임 나가기</button></div></div>' +
-    '<div class="keys"><span><kbd>Space</kbd>' + (G.id === 'melon' ? '도입부' : '더 보기') + '</span>' + (G.id === 'melon' ? '<span><kbd>H</kbd>하이라이트</span>' : '') + '<span><kbd>Enter</kbd>정답</span><span><kbd>→</kbd>다음</span><span><kbd>1~' + S.teamCount + '</kbd>득점</span>' +
-    (G.id === 'person' ? '<span><kbd>H</kbd>힌트</span>' : '') + '</div></div>';
+    (board ? '<div class="keys"><span><kbd>' + keyTxt + '</kbd>득점</span><span><kbd>Z</kbd>되돌리기</span><span><kbd>Esc</kbd>나가기</span></div></div>' :
+    '<div class="keys"><span><kbd>Space</kbd>' + (G.id === 'melon' ? '도입부' : '더 보기') + '</span>' + (G.id === 'melon' ? '<span><kbd>H</kbd>하이라이트</span>' : '') + '<span><kbd>Enter</kbd>정답</span><span><kbd>→</kbd>다음</span><span><kbd>' + keyTxt + '</kbd>득점</span>' +
+    (G.id === 'person' ? '<span><kbd>H</kbd>힌트</span>' : '') + '</div></div>');
 }
 function queue(list, label) {
   var G = S.game, out = '';
@@ -147,6 +149,15 @@ function queue(list, label) {
 function emptyPanel(msg) {
   return '<div class="card panel"><div class="empty"><p>' + msg + '</p><div style="display:flex;gap:10px">' +
     '<button class="btn primary" data-act="manage">문제 관리 열기</button><button class="btn" data-act="quit">게임 나가기</button></div></div></div>';
+}
+function vBoard() {
+  var G = S.game, n = S.teamCount, cols = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
+  return '<div class="cols grow"><div class="card panel"><div class="row"><div class="label">노래퀴즈 점수판</div>' +
+    '<div class="hint">유튜브는 직접 틀고, 맞힌 팀을 눌러 1점을 줘요</div></div>' +
+    '<div class="tiles" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + teams().map(function (t, i) {
+      return '<button class="tile" style="--tc:' + tcolor(i) + '" data-act="score" data-i="' + i + '" aria-label="' + esc(t.name) + ' 1점 주기">' +
+        '<span class="tnm"><kbd>' + (i + 1) % 10 + '</kbd>' + esc(t.name) + '</span><b>' + G.scores[i] + '</b><span class="tplus">+1</span></button>';
+    }).join('') + '</div></div>' + scorePanel() + '</div>';
 }
 function partCtl(k, key) {
   var G = S.game, on = S.playing && G.part === k, nm = PARTS[k];
@@ -187,6 +198,7 @@ function vPerson() {
 
 /* ---------- 문제 관리 ---------- */
 function mgrTabs(cur) {
+  if (MELON_BOARD) return '<div class="row"><div class="label">인물 ' + people.length + '명</div><div class="hint">고친 내용은 바로 저장돼요</div></div>';
   return '<div class="row"><div style="width:300px">' + seg('관리할 것', 'tab', [['songs', '노래 ' + songs.length + '곡'], ['people', '인물 ' + people.length + '명']], cur) + '</div>' +
     '<div class="hint">' + (cur === 'songs' ? '쓸 수 있는 노래 ' + playable().length + '곡 · 고친 내용은 이 브라우저에 바로 저장돼요' : '고친 내용은 바로 저장돼요') + '</div></div>';
 }
@@ -248,7 +260,7 @@ function render() {
   else if (A.view === 'people') html = vPeople();
   else if (S.phase === 'setup') html = vSetup();
   else if (S.phase === 'select') html = vSelect();
-  else if (S.phase === 'game' && S.game) html = S.game.id === 'melon' ? vMelon() : vPerson();
+  else if (S.phase === 'game' && S.game) html = S.game.id === 'melon' ? (MELON_BOARD ? vBoard() : vMelon()) : vPerson();
   else html = vResult();
   var l = document.querySelector('.list'), top = l ? l.scrollTop : 0;
   $('view').innerHTML = topBar() + (A.view === 'main' ? bannerStrip() : '') + html;
@@ -363,14 +375,14 @@ function closeModal(ok) { $('modal').hidden = true; var f = modalYes; modalYes =
 /* ---------- 진행 ---------- */
 function startGame(id) {
   var def = gameDef(id); if (!def || !def.ready || S.banner) return;
-  var pool = id === 'melon' ? playable() : people;
+  var pool = id === 'melon' ? (MELON_BOARD ? [] : playable()) : people;
   var used = S.used[id] || [];
   var fresh = pool.filter(function (x) { return used.indexOf(x.id) < 0; });
   if (!fresh.length) { S.used[id] = []; fresh = pool; }
-  S.game = { id: id, target: S.targets[id] || def.target, scores: [0, 0, 0, 0], order: shuffle(fresh).map(function (x) { return x.id; }), idx: 0, revealed: false, part: null, step: 0, mode: 'blur', hint: false, origin: newOrigin() };
+  S.game = { id: id, target: S.targets[id] || def.target, scores: zeros(), order: shuffle(fresh).map(function (x) { return x.id; }), idx: 0, revealed: false, part: null, step: 0, mode: 'blur', hint: false, origin: newOrigin() };
   A.undo = []; A.ytErr = ''; S.phase = 'game'; S.hot = null; S.playing = false; S.snip = null; yt.curVid = '';
   render();
-  if (id === 'melon' && S.game.order.length) loadYT(gameYT);
+  if (id === 'melon' && !MELON_BOARD && S.game.order.length) loadYT(gameYT);
 }
 function newOrigin() { return (30 + Math.random() * 40).toFixed(0) + '% ' + (22 + Math.random() * 30).toFixed(0) + '%'; }
 function markUsed() {
@@ -490,7 +502,7 @@ var ACT = {
   theme: function () { S.light = !S.light; render(); },
   sfx: function () { S.sfx = !S.sfx; render(); sfx('score'); },
   beam: function () { window.open('beam.html', 'ssumus-beam', 'popup,width=1280,height=720'); },
-  manage: function () { pvClose(); listTop(); if (A.view === 'main') { A.view = 'songs'; } else { A.view = 'main'; } render(); },
+  manage: function () { pvClose(); listTop(); if (A.view === 'main') { A.view = MELON_BOARD ? 'people' : 'songs'; } else { A.view = 'main'; } render(); },
   tab: function (v) { pvClose(); listTop(); A.view = v; render(); },
   pause: togglePause,
   count: function (v) { S.teamCount = +v; render(); },
@@ -503,7 +515,7 @@ var ACT = {
     S.teams[i].color = c; render();
   },
   start: function () {
-    S.wins = [0, 0, 0, 0]; S.rounds = []; S.used = { melon: [], person: [] }; S.overtime = false; S.paused = false; S.banner = null;
+    S.wins = zeros(); S.rounds = []; S.used = { melon: [], person: [] }; S.overtime = false; S.paused = false; S.banner = null;
     S.endAt = Date.now() + S.minutes * 60000; S.phase = 'select'; render();
     if (S.pickMode === 'random') setTimeout(randomPick, 900);
   },
@@ -515,7 +527,7 @@ var ACT = {
   minus: function (v, i) { var G = S.game; if (G.scores[i] > 0) { A.undo.push(G.scores.slice()); G.scores[i]--; render(); } },
   undo: undo,
   target: function (v) {
-    var G = S.game; G.target = Math.max(1, Math.min(10, G.target + +v)); S.targets[G.id] = G.target;
+    var G = S.game; G.target = Math.max(1, Math.min(30, G.target + +v)); S.targets[G.id] = G.target;
     var w = -1; G.scores.forEach(function (x, i) { if (w < 0 && i < S.teamCount && x >= G.target) w = i; });
     if (w >= 0) return endRound(w); render();
   },
@@ -531,7 +543,7 @@ var ACT = {
     }
     render();
   },
-  play: function (v) { var G = S.game; if (!G || G.id !== 'melon') return; v = v === 'hl' ? 'hl' : 'intro'; if (S.playing && G.part === v) stopSong(); else playPart(v); },
+  play: function (v) { var G = S.game; if (!G || G.id !== 'melon' || MELON_BOARD) return; v = v === 'hl' ? 'hl' : 'intro'; if (S.playing && G.part === v) stopSong(); else playPart(v); },
   reveal: reveal,
   next: function () { nextQ(1); },
   jump: function (v) { nextQ(+v); },
@@ -592,7 +604,7 @@ function handleKey(k) {
   else if (k === 'ArrowRight' || k === 'n' || k === 'N' || k === 'ㅜ') nextQ(1);
   else if (k === 'z' || k === 'Z' || k === 'ㅋ') undo();
   else if (k === 'h' || k === 'H' || k === 'ㅗ') { if (G.id === 'melon') ACT.play('hl'); else ACT.hint(); }
-  else if (/^[1-4]$/.test(k)) addScore(+k - 1);
+  else if (/^[0-9]$/.test(k)) addScore(k === '0' ? 9 : +k - 1);
 }
 document.addEventListener('keydown', function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -629,5 +641,5 @@ try { if (!localStorage.getItem(SONG_KEY) && localStorage.getItem(OLD_SONG_KEY))
 openDb(function () {
   if (S.phase === 'game' && !S.game) S.phase = 'select';
   render();
-  if (S.phase === 'game' && S.game.id === 'melon') loadYT(gameYT);
+  if (S.phase === 'game' && S.game.id === 'melon' && !MELON_BOARD) loadYT(gameYT);
 });

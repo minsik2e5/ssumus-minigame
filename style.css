@@ -252,3 +252,59 @@ textarea{display:block;width:100%;height:60px;margin-top:6px;background:var(--bg
   .prog i{animation:none}
   .photo img,.game{transition:none}
 }
+
+/* ===== 10팀까지 · 노래퀴즈 점수판 ===== */
+.chips.mini{gap:5px}.chips.mini .chip{font-size:15px;padding:7px 10px;gap:6px}
+.chips.wrap{flex-wrap:wrap;justify-content:center;max-width:1100px}
+.chip.mid{font-size:20px;padding:10px 18px}
+.teams.many{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.teams.many .tcard{padding:0 14px 0 16px;border-radius:18px}
+.teams.many .tcard .nm{font-size:17px;gap:7px;min-width:0;overflow:hidden;white-space:nowrap}
+.teams.many .tcard .nm small,.teams.many .pips{display:none}
+.teams.many .tcard .sc{font-size:44px}
+.bgrid{display:grid;gap:14px;grid-auto-rows:minmax(0,1fr)}
+.bcard{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px 22px 18px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;position:relative;overflow:hidden;min-width:0;min-height:0}
+.bcard::before{content:'';position:absolute;left:0;right:0;top:0;height:7px;background:var(--tc)}
+.bcard .nm{display:flex;align-items:center;gap:10px;font-weight:700;font-size:24px;max-width:100%;white-space:nowrap;overflow:hidden}
+.bcard .sc{font-weight:800;font-size:128px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-0.04em}
+.bcard .foot{height:20px;display:flex;align-items:center}
+.bcard .foot small{font-weight:800;font-size:17px;color:var(--tc)}
+.bcard .pips{display:flex;gap:4px}
+.bcard .pips i{width:18px;height:7px;border-radius:4px;background:var(--line)}
+.bgrid.lg .bcard .nm{font-size:30px}.bgrid.lg .bcard .sc{font-size:150px}.bgrid.lg .pips i{width:26px;height:8px}
+.bgrid.xl .bcard .nm{font-size:40px}.bgrid.xl .bcard .dot{width:16px;height:16px}.bgrid.xl .bcard .sc{font-size:260px}.bgrid.xl .pips i{width:34px;height:10px}.bgrid.xl .bcard .foot small{font-size:24px}
+.bcard.bump{animation:flash .7s ease-out}
+.bcard.bump .sc{animation:pop .5s cubic-bezier(.2,.9,.3,1.4) both;color:var(--tc)}
+.ranks.many{gap:6px}
+.ranks.many .rank{border-radius:14px;padding:0 18px 0 16px}
+.ranks.many .rank .who{font-size:18px;gap:8px}
+.ranks.many .rank .no{font-size:15px;width:36px}
+.ranks.many .rank .w b{font-size:26px}.ranks.many .rank .w span{font-size:14px}
+.ranks.many .log{padding:10px 14px;gap:6px}
+.nseg .seg button{padding:0;height:44px}
+.teamgrid{display:flex;flex-direction:column;gap:10px}
+.teamgrid.many{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.teamgrid.many .teamrow{min-width:0}
+.teamgrid.many .teamrow{height:54px;padding:0 8px 0 14px;gap:9px;border-radius:14px}
+.teamgrid.many .teamrow label{font-size:14px;white-space:nowrap}
+.teamgrid.many .teamrow input{font-size:20px;height:40px}
+.teamgrid.many .teamrow .btn.small{height:38px;padding:0 12px}
+.panel.many{gap:5px}
+.panel.many .label{margin-bottom:5px}
+.panel.many .wrow,.panel.many .srow{min-height:0;padding:3px 5px 3px 11px;border-radius:10px}
+.panel.many .wrow .nm,.panel.many .srow .nm{font-size:15px;gap:7px;white-space:nowrap;overflow:hidden}
+.panel.many .pm{gap:6px;font-size:15px}
+.panel.many .pm button{width:30px;height:28px;border-radius:8px;font-size:15px}
+.panel.many .pm .big{font-size:22px;min-width:26px}
+.panel.many .pm button.plus{width:46px;height:28px;font-size:15px;border-radius:8px}
+.panel.many>.row .pm button{width:36px;height:36px}
+.tiles{flex:1;min-height:0;display:grid;gap:10px;grid-auto-rows:minmax(0,1fr)}
+.tile{position:relative;overflow:hidden;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16px 8px 12px}
+.tile::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:var(--tc)}
+.tile .tnm{display:flex;align-items:center;gap:7px;font-weight:700;font-size:17px;white-space:nowrap;max-width:100%;overflow:hidden}
+.tile b{font-weight:800;font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
+.tile .tplus{font-weight:800;font-size:15px;color:#0E1014;background:var(--tc);border-radius:999px;padding:4px 16px}
+.tile:active{transform:scale(.98)}
+@media (prefers-reduced-motion:reduce){.bcard.bump,.bcard.bump .sc{animation:none}}
+.setup .left,.setup .right{min-width:0}
+.nseg .seg button{min-width:0}
