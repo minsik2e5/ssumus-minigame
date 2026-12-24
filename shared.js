@@ -12,15 +12,9 @@ var GAMES = [
   { id: 'trivia', name: '상식퀴즈', desc: '분야별 문제를 먼저 맞히기', target: 5, ready: false },
   { id: 'remember', name: '리멤버', desc: '앞 단어를 다 말하고 하나 더하기', target: 3, ready: false }
 ];
-var SAMPLE_SONGS = [
-  { id: 's1', vid: 'gdZLi9oWNZg', start: 60, title: 'Dynamite', artist: 'BTS' },
-  { id: 's2', vid: '9bZkp7q19f0', start: 70, title: '강남스타일', artist: '싸이' },
-  { id: 's3', vid: 'IHNzOHi8sJs', start: 45, title: '뚜두뚜두', artist: 'BLACKPINK' },
-  { id: 's4', vid: 'ioNng23DkIM', start: 50, title: 'How You Like That', artist: 'BLACKPINK' }
-];
-var KEY = 'ssumus-mg-v2', SONG_KEY = 'ssumus-mg-songs-v1';
+var KEY = 'ssumus-mg-v2', SONG_KEY = 'ssumus-mg-songs-v2', OLD_SONG_KEY = 'ssumus-mg-songs-v1';
 var BLUR = [48, 30, 18, 9, 3, 0], ZOOM = [8, 5, 3.2, 2.1, 1.4, 1];
-var DURS = [1, 3, 5, 10, 0];
+var PARTS = { intro: '도입부', hl: '하이라이트' }, LEN_MIN = 1, LEN_MAX = 30;
 
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -32,7 +26,8 @@ function parseVid(u) {
   var m = u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || u.match(/^([\w-]{11})$/);
   return m ? m[1] : '';
 }
-function durLabel(d) { return +d ? d + '초' : '끝까지'; }
+function sec(v) { v = parseInt(v, 10); return v > 0 ? v : 0; }
+function mmss(t) { t = Math.max(0, Math.floor(+t || 0)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
 var reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* ---------- 상태 ---------- */
@@ -41,12 +36,46 @@ function freshState() {
     phase: 'setup', light: false, sfx: true, teamCount: 3, minutes: 30, pickMode: 'random',
     teams: COLORS.slice(0, 4).map(function (c) { return { name: c.name + '팀', color: COLORS.indexOf(c) }; }),
     wins: [0, 0, 0, 0], rounds: [], endAt: 0, left: 0, paused: false, overtime: false,
-    game: null, used: { melon: [], person: [] }, targets: {}, hot: null, banner: null, playing: false, snip: null
+    game: null, used: { melon: [], person: [] }, targets: {}, hot: null, banner: null, playing: false, snip: null, len: { intro: 10, hl: 10 }
   };
 }
-var S = freshState(), songs = SAMPLE_SONGS.slice(), people = [];
-function loadState() { try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(freshState(), JSON.parse(raw)); } catch (e) {} }
-function loadSongs() { try { var rs = localStorage.getItem(SONG_KEY); if (rs) songs = JSON.parse(rs); } catch (e) {} }
+var S = freshState(), songs = [], people = [];
+function loadState() {
+  try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(freshState(), JSON.parse(raw)); } catch (e) {}
+  if (!S.len || !(S.len.intro >= LEN_MIN) || !(S.len.hl >= LEN_MIN)) S.len = { intro: 10, hl: 10 };
+}
+
+/* ---------- 노래 ----------
+   기본 목록은 songs.js(사이트에 딸린 파일)에 있고, 이 브라우저에는
+   ① 직접 추가한 곡(mine) ② 기본 곡을 고친 내용(edits)만 저장한다. */
+var SONG_FIELDS = ['vid', 'intro', 'hl', 'title', 'artist', 'off'];
+function baseSongs() { return typeof BASE_SONGS === 'undefined' ? [] : BASE_SONGS; }
+function normSong(s) {
+  var old = s.intro == null && s.hl == null && s.start != null;   // 예전 형식: 시작 지점이 start 하나
+  return { id: String(s.id || uid()), vid: String(s.vid || ''), intro: old ? 0 : sec(s.intro), hl: old ? sec(s.start) : sec(s.hl),
+    title: String(s.title || ''), artist: String(s.artist || ''), off: !!s.off };
+}
+function readSongStore() {
+  var st = { mine: [], edits: {} };
+  try {
+    var raw = localStorage.getItem(SONG_KEY);
+    if (raw) { var o = JSON.parse(raw); if (o && Array.isArray(o.mine)) st.mine = o.mine; if (o && o.edits && typeof o.edits === 'object') st.edits = o.edits; return st; }
+    var old = JSON.parse(localStorage.getItem(OLD_SONG_KEY) || 'null');   // 예전에 저장한 목록 — 예시 4곡은 빼고 가져온다
+    if (Array.isArray(old)) st.mine = old.filter(function (s) { return s && !/^s[1-4]$/.test(s.id); });
+  } catch (e) {}
+  return st;
+}
+function loadSongs() {
+  var st = readSongStore(), seen = {};
+  songs = baseSongs().map(function (b) {
+    var s = normSong(b), e = st.edits[s.id];
+    if (e && typeof e === 'object') SONG_FIELDS.forEach(function (f) { if (e[f] != null) s[f] = e[f]; });
+    s = normSong(s); s.base = true; seen[s.id] = 1; return s;
+  });
+  st.mine.forEach(function (m) { if (m && typeof m === 'object') { var s = normSong(m); if (!seen[s.id]) { seen[s.id] = 1; songs.push(s); } } });
+}
+function songOk(s) { return !!(s && !s.off && parseVid(s.vid)); }
+function playable() { return songs.filter(songOk); }
 loadState(); loadSongs();
 
 /* 인물 사진은 용량이 커서 IndexedDB에 둔다 */

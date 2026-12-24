@@ -63,11 +63,15 @@ function vMelon(fx) {
       mid = '<div class="answer' + (fx.reveal ? ' pop' : '') + '"><img class="thumb" alt="" onerror="this.style.visibility=\'hidden\'" src="https://i.ytimg.com/vi/' + esc(parseVid(s.vid)) + '/hqdefault.jpg">' +
         '<div style="min-width:0"><div class="pill lime">정답</div><h1>' + esc(s.title) + '</h1><div class="sub">' + esc(s.artist || '') + '</div></div></div>';
     } else {
-      var prog = S.playing && S.snip && +S.snip.dur
+      var lim = S.playing && S.snip && +S.snip.dur;
+      var prog = lim
         ? '<div class="prog"><i style="animation-duration:' + S.snip.dur + 's;animation-delay:' + Math.min(0, (S.snip.at - Date.now()) / 1000).toFixed(2) + 's"></i></div>'
         : '<div class="prog"></div>';
-      mid = '<div class="listen"><div class="bars' + (S.playing ? ' on' : '') + '" aria-hidden="true">' + bars + '</div>' + prog +
-        '<h1>무슨 노래일까요?</h1><div class="sub">' + (S.playing ? '듣는 중' + (+G.dur ? ' · ' + G.dur + '초' : '') : '아는 팀은 팀 이름을 크게 외쳐요') + '</div></div>';
+      var chips = '<div class="parts">' + ['intro', 'hl'].map(function (k) {
+        return '<span' + (G.part === k ? ' class="' + (S.playing ? 'on' : 'was') + '"' : '') + '>' + PARTS[k] + '</span>';
+      }).join('') + '</div>';
+      mid = '<div class="listen"><div class="bars' + (S.playing ? ' on' : '') + '" aria-hidden="true">' + bars + '</div>' + prog + chips +
+        '<h1>무슨 노래일까요?</h1><div class="sub">' + (S.playing ? (PARTS[G.part] || '') + ' 듣는 중' + (lim ? ' · ' + S.snip.dur + '초' : '') : '아는 팀은 팀 이름을 크게 외쳐요') + '</div></div>';
     }
     body = '<div class="card board' + (fx.enter ? ' enter' : '') + '">' + boardHead(G.idx % list.length + 1, list.length) + mid + '</div>';
   }
