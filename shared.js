@@ -97,20 +97,43 @@ function openDb(cb) {
     var rq = indexedDB.open('ssumus-mg', 1);
     rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
     rq.onsuccess = function () { db = rq.result; loadPeople(cb); };
-    rq.onerror = cb;
-  } catch (e) { cb(); }
+    rq.onerror = function () { mergePeople([]); cb(); };
+  } catch (e) { mergePeople([]); cb(); }
 }
+/* 기본 인물은 people.js(사이트에 딸린 파일)에 있고, 이 브라우저에는
+   ① 직접 올린 사진(IndexedDB) ② 기본 인물을 고친 내용(localStorage)만 저장한다. */
+var PEOPLE_EDIT_KEY = 'ssumus-mg-people-edits-v1';
+function basePeople() { return typeof BASE_PEOPLE === 'undefined' ? [] : BASE_PEOPLE; }
+function mergePeople(mine) {
+  var ed = {}, seen = {};
+  try { ed = JSON.parse(localStorage.getItem(PEOPLE_EDIT_KEY) || '{}') || {}; } catch (e) {}
+  people = basePeople().map(function (b) {
+    var e = ed[b.id] || {}; seen[b.id] = 1;
+    return { id: b.id, img: b.img, base: true, name: e.name != null ? String(e.name) : b.name, hint: e.hint != null ? String(e.hint) : (b.hint || ''), off: !!e.off };
+  });
+  (Array.isArray(mine) ? mine : []).forEach(function (p) { if (p && p.id && !p.base && !seen[p.id]) { seen[p.id] = 1; people.push(p); } });
+}
+function personOk(p) { return !!(p && !p.off); }
 function loadPeople(cb) {
-  if (!db) return cb();
+  if (!db) { mergePeople([]); return cb(); }
   try {
     var g = db.transaction('kv').objectStore('kv').get('people');
-    g.onsuccess = function () { people = g.result || []; cb(); };
-    g.onerror = cb;
-  } catch (e) { cb(); }
+    g.onsuccess = function () { mergePeople(g.result || []); cb(); };
+    g.onerror = function () { mergePeople([]); cb(); };
+  } catch (e) { mergePeople([]); cb(); }
 }
 function savePeople(cb) {
+  var ed = {};
+  basePeople().forEach(function (b) {
+    var p = personById(b.id), e = {}, n = 0; if (!p) return;
+    if (p.name !== b.name) { e.name = p.name; n++; }
+    if (p.hint !== (b.hint || '')) { e.hint = p.hint; n++; }
+    if (p.off) { e.off = true; n++; }
+    if (n) ed[b.id] = e;
+  });
+  try { localStorage.setItem(PEOPLE_EDIT_KEY, JSON.stringify(ed)); } catch (e) {}
   try {
-    var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(people, 'people');
+    var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(people.filter(function (p) { return !p.base; }), 'people');
     tx.oncomplete = function () { if (cb) cb(); };
   } catch (e) { if (cb) cb(); }
 }

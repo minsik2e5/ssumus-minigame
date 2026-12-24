@@ -87,7 +87,7 @@ function vSetup() {
     '<div class="guide" style="margin-top:auto"><b>빔 쓰는 방법</b> ① 오른쪽 위 ‘빔 화면 열기’ ② 새 창을 빔 쪽 화면으로 끌어다 놓기 ③ 그 창에서 F를 눌러 전체 화면. 조작은 이 창에서 해요.</div></div>' +
     '<div class="right"><div class="card opt"><div class="row"><div class="label">제한 시간</div><div class="hint">끝나면 라운드 승이 많은 팀 우승</div></div>' +
     seg('제한 시간', 'minutes', [[20, '20분'], [30, '30분'], [40, '40분'], [50, '50분']], S.minutes) + '</div>' +
-    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">' + (MELON_BOARD ? '' : '노래 ' + playable().length + '곡 · ') + '인물 ' + people.length + '명</div></div>' +
+    '<div class="card opt"><div class="row"><div class="label">첫 게임 고르는 방법</div><div class="hint">' + (MELON_BOARD ? '' : '노래 ' + playable().length + '곡 · ') + '인물 ' + people.filter(personOk).length + '명</div></div>' +
     seg('첫 게임 고르는 방법', 'pick', [['random', '랜덤으로 뽑기'], ['manual', '직접 고르기']], S.pickMode) + '</div>' +
     '<button class="start" data-act="start">게임 시작</button></div></div>';
 }
@@ -102,7 +102,7 @@ function winsPanel(title) {
 }
 function vSelect() {
   var list = GAMES.map(function (g) {
-    var n = g.id === 'melon' ? (MELON_BOARD ? '점수판' : playable().length + '곡') : g.id === 'person' ? people.length + '명' : '준비 중';
+    var n = g.id === 'melon' ? (MELON_BOARD ? '점수판' : playable().length + '곡') : g.id === 'person' ? people.filter(personOk).length + '명' : '준비 중';
     return '<button class="pickrow' + (S.hot === g.id ? ' hot' : '') + '" data-act="pickGame" data-v="' + g.id + '"' + (g.ready ? '' : ' disabled') + '>' +
       '<span class="ico">' + ICON[g.id] + '</span><span class="nm">' + g.name + '</span><span class="hint">' + n + ' · ' + (S.targets[g.id] || g.target) + '점 선취</span></button>';
   }).join('');
@@ -198,7 +198,7 @@ function vPerson() {
 
 /* ---------- 문제 관리 ---------- */
 function mgrTabs(cur) {
-  if (MELON_BOARD) return '<div class="row"><div class="label">인물 ' + people.length + '명</div><div class="hint">고친 내용은 바로 저장돼요</div></div>';
+  if (MELON_BOARD) return '<div class="row"><div class="label">인물 ' + people.length + '명</div><div class="hint">쓸 수 있는 인물 ' + people.filter(personOk).length + '명 · 고친 내용은 이 브라우저에 바로 저장돼요</div></div>';
   return '<div class="row"><div style="width:300px">' + seg('관리할 것', 'tab', [['songs', '노래 ' + songs.length + '곡'], ['people', '인물 ' + people.length + '명']], cur) + '</div>' +
     '<div class="hint">' + (cur === 'songs' ? '쓸 수 있는 노래 ' + playable().length + '곡 · 고친 내용은 이 브라우저에 바로 저장돼요' : '고친 내용은 바로 저장돼요') + '</div></div>';
 }
@@ -243,13 +243,16 @@ function vSongs() {
 }
 function vPeople() {
   var rows = people.map(function (p, i) {
-    return '<div class="item"><img alt="" src="' + esc(p.img) + '"><input aria-label="이름" placeholder="이름 (정답)" style="flex:1" data-in="person" data-f="name" data-i="' + i + '" value="' + esc(p.name) + '">' +
+    return '<div class="item' + (p.off ? ' off' : '') + '"><button class="tog" data-act="togPerson" data-i="' + i + '" aria-pressed="' + !p.off + '" aria-label="' + esc(p.name || '이 인물') + ' 문제로 쓰기">' + (p.off ? '끔' : '켬') + '</button>' +
+      '<img alt="" loading="lazy" src="' + esc(p.img) + '"><input aria-label="이름" placeholder="이름 (정답)" style="flex:1" data-in="person" data-f="name" data-i="' + i + '" value="' + esc(p.name) + '">' +
       '<input aria-label="힌트" placeholder="힌트 (없어도 돼요)" style="flex:1.6" data-in="person" data-f="hint" data-i="' + i + '" value="' + esc(p.hint) + '">' +
-      '<button class="del" data-act="delPerson" data-i="' + i + '" aria-label="' + esc(p.name || '이 인물') + ' 지우기">×</button></div>';
+      (p.base ? '<span class="basetag" title="사이트에 딸린 기본 인물이에요. 지울 수는 없고 끌 수 있어요.">기본</span>'
+        : '<button class="del" data-act="delPerson" data-i="' + i + '" aria-label="' + esc(p.name || '이 인물') + ' 지우기">×</button>') + '</div>';
   }).join('') || '<div class="hint" style="padding:20px;line-height:1.7">인물이 없어요. 컴퓨터에 저장한 사진을 올려 주세요.<br>파일 이름이 정답 이름으로 들어가요. (예: 세종대왕.jpg)</div>';
   return mgrTabs('people') + '<div class="card mgr grow"><div class="list">' + rows + '</div>' +
-    '<div class="row"><div class="hint">사진은 이 컴퓨터의 이 브라우저에만 저장돼요. 여러 장을 한 번에 고를 수 있어요.</div>' +
-    '<button class="btn primary" data-act="upload">사진 올리기</button></div></div>';
+    '<div class="row"><div class="hint">직접 올린 사진은 이 컴퓨터의 이 브라우저에만 저장돼요. 여러 장을 한 번에 고를 수 있어요.</div>' +
+    '<div style="display:flex;gap:8px">' + (basePeople().length ? '<a class="btn small linkbtn" href="credits.html" target="_blank" rel="noopener">사진 출처</a>' : '') +
+    '<button class="btn small primary" data-act="upload">사진 올리기</button></div></div></div>';
 }
 
 /* ---------- 그리기 ---------- */
@@ -375,7 +378,7 @@ function closeModal(ok) { $('modal').hidden = true; var f = modalYes; modalYes =
 /* ---------- 진행 ---------- */
 function startGame(id) {
   var def = gameDef(id); if (!def || !def.ready || S.banner) return;
-  var pool = id === 'melon' ? (MELON_BOARD ? [] : playable()) : people;
+  var pool = id === 'melon' ? (MELON_BOARD ? [] : playable()) : people.filter(personOk);
   var used = S.used[id] || [];
   var fresh = pool.filter(function (x) { return used.indexOf(x.id) < 0; });
   if (!fresh.length) { S.used[id] = []; fresh = pool; }
@@ -576,7 +579,8 @@ var ACT = {
   },
   check: checkSongs,
   upload: function () { $('filepick').click(); },
-  delPerson: function (v, i) { people.splice(i, 1); peopleChanged(); render(); },
+  delPerson: function (v, i) { if (!people[i] || people[i].base) return; people.splice(i, 1); peopleChanged(); render(); },
+  togPerson: function (v, i) { people[i].off = !people[i].off; peopleChanged(); render(); },
   mYes: function () { closeModal(true); }, mNo: function () { closeModal(false); }
 };
 document.addEventListener('click', function (e) {
