@@ -103,10 +103,11 @@ function vPerson(fx) {
     var text = G.revealed
       ? '<div class="' + (fx.reveal ? 'pop' : '') + '"><div class="pill lime">정답</div><h1>' + esc(p.name) + '</h1>' + (p.hint ? '<div class="sub">' + esc(p.hint) + '</div>' : '') + '</div>'
       : '<div><h1>누구일까요?</h1><div class="sub">' + (G.hint && p.hint ? '힌트 · ' + esc(p.hint) : '사진이 조금씩 또렷해져요') + '</div></div>';
-    body = '<div class="card board' + (fx.enter ? ' enter' : '') + '">' + boardHead(G.idx % list.length + 1, list.length) +
+    body = '<div class="card board person' + (fx.enter ? ' enter' : '') + '">' +
       '<div class="photo"><img alt="' + (G.revealed ? esc(p.name) : '가려진 인물 사진') + '" src="' + esc(p.img) + '" style="' + style + '"></div>' +
-      '<div class="row pfoot">' + text + '<div class="steps" aria-hidden="true">' + dots + '</div></div>' +
-      (G.revealed && p.lic ? '<div class="credit">사진: ' + esc(p.credit || '위키미디어 공용') + ' · ' + esc(p.lic) + ' · Wikimedia Commons</div>' : '') + '</div>';
+      '<div class="pside">' + boardHead(G.idx % list.length + 1, list.length) + '<div class="ptext">' + text + '</div>' +
+      '<div class="steps" aria-hidden="true">' + dots + '</div>' +
+      (G.revealed && p.lic ? '<div class="credit">사진: ' + esc(p.credit || '위키미디어 공용') + ' · ' + esc(p.lic) + '</div>' : '') + '</div></div>';
   }
   return topBar() + '<div class="play grow">' + body + teamCards(fx) + '</div>';
 }

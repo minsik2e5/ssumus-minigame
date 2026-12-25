@@ -317,3 +317,24 @@ textarea{display:block;width:100%;height:60px;margin-top:6px;background:var(--bg
 .grp{width:92px;flex:none;font-size:12px;font-weight:700;color:var(--sub);line-height:1.5;text-align:center}
 .grp a{color:var(--accent-text)}
 .credit{font-size:13px;font-weight:500;color:var(--sub);margin-top:-8px}
+
+/* 인물퀴즈 빔: 사진을 왼쪽에 크게, 글은 오른쪽에 */
+.board.person{flex-direction:row;gap:26px;padding:22px}
+.board.person .photo{flex:0 0 52%;background:var(--surface2);border-radius:20px}
+.board.person .pside{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 4px 4px 0}
+.board.person .pside>.row{flex-direction:column;align-items:flex-start;gap:8px}
+.board.person .ptext{margin-top:auto}
+.board.person .ptext h1{font-size:46px;line-height:1.12;letter-spacing:-0.05em;overflow-wrap:anywhere;word-break:keep-all}
+.board.person .ptext .sub{font-size:20px;margin-top:10px;word-break:keep-all}
+.board.person .ptext .pill{margin-bottom:10px}
+.board.person .steps{padding:18px 0 0}
+.board.person .steps i{flex:1;width:auto}
+.board.person .credit{margin-top:10px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+
+/* 관리자 최종 결과: 라운드별 기록 */
+.rlog{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.rlog .rl{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--surface2);font-size:15px;font-weight:600}
+.rlog .no{color:var(--sub);font-weight:700;width:64px;flex:none}
+.rlog .g{flex:1;min-width:0}
+.rlog .w{display:flex;align-items:center;gap:7px;font-weight:700}
+.rlog .w.none{color:var(--sub)}

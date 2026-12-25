@@ -117,9 +117,14 @@ function vSelect() {
 function vResult() {
   var st = standings();
   var name = st.tie ? (st.top === 0 ? '승부 없음' : '공동 1위 · 연장전을 해 보세요') : S.teams[st.champs[0]].name + ' 우승';
-  return '<div class="cols grow"><div class="card panel" style="justify-content:space-between"><div><div class="hint">' + S.rounds.length + '라운드 진행</div>' +
+  return '<div class="cols grow"><div class="card panel" style="gap:14px"><div><div class="hint">' + S.rounds.length + '라운드 진행</div>' +
     '<h1 style="font-size:52px;margin-top:8px">' + esc(name) + '</h1></div>' +
-    '<div class="hint" style="line-height:1.7">빔 화면에 최종 결과가 떠 있어요.<br>동점이면 연장전 한 판으로 승부를 낼 수 있어요.</div>' +
+    '<div class="rlog">' + (S.rounds.length ? S.rounds.map(function (r, k) {
+      var w = r.winner >= 0 ? S.teams[r.winner] : null;
+      return '<div class="rl"><span class="no">' + (k + 1) + '라운드</span><span class="g">' + gameDef(r.game).name + '</span>' +
+        (w ? '<span class="w"><span class="dot" style="background:' + tcolor(r.winner) + '"></span>' + esc(w.name) + ' 승</span>' : '<span class="w none">무승부</span>') + '</div>';
+    }).join('') : '<div class="hint">끝난 라운드가 없어요</div>') + '</div>' +
+    '<div class="hint" style="line-height:1.7">빔 화면에 최종 결과가 떠 있어요. 동점이면 연장전 한 판으로 승부를 낼 수 있어요.</div>' +
     '<div style="display:flex;gap:10px"><button class="btn' + (st.tie ? ' primary' : '') + '" style="flex:1" data-act="overtime">연장전 한 판</button>' +
     '<button class="btn' + (st.tie ? '' : ' primary') + '" style="flex:1" data-act="reset">새 게임</button></div></div>' +
     '<div class="side">' + winsPanel('최종 라운드 승') + '</div></div>';
